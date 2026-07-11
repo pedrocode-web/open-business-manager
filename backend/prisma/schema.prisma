@@ -1,0 +1,183 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  MANAGER
+  EMPLOYEE
+  VIEWER
+}
+
+enum RecordStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum StockMovementType {
+  ENTRY
+  EXIT
+  ADJUSTMENT
+}
+
+enum SaleStatus {
+  PENDING
+  PAID
+  CANCELLED
+}
+
+enum PaymentMethod {
+  CASH
+  PIX
+  CREDIT_CARD
+  DEBIT_CARD
+  BOLETO
+}
+
+enum TransactionType {
+  INCOME
+  EXPENSE
+}
+
+enum FinancialStatus {
+  PENDING
+  PAID
+  OVERDUE
+}
+
+model User {
+  id             String           @id @default(cuid())
+  name           String
+  email          String           @unique
+  password       String
+  role           UserRole         @default(EMPLOYEE)
+  status         RecordStatus     @default(ACTIVE)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  sales          Sale[]
+  stockMovements StockMovement[]
+  activityLogs   ActivityLog[]
+}
+
+model Customer {
+  id        String       @id @default(cuid())
+  name      String
+  email     String?
+  phone     String?
+  document  String       @unique
+  address   String?
+  city      String?
+  state     String?
+  zipCode   String?
+  status    RecordStatus @default(ACTIVE)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+  sales     Sale[]
+}
+
+model Product {
+  id             String           @id @default(cuid())
+  name           String
+  sku            String           @unique
+  category       String
+  description    String?
+  costPrice      Float
+  salePrice      Float
+  stock          Int              @default(0)
+  minimumStock   Int              @default(0)
+  status         RecordStatus     @default(ACTIVE)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  saleItems      SaleItem[]
+  stockMovements StockMovement[]
+}
+
+model StockMovement {
+  id          String            @id @default(cuid())
+  productId   String
+  userId      String
+  type        StockMovementType
+  quantity    Int
+  reason      String
+  createdAt   DateTime          @default(now())
+  product     Product           @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user        User              @relation(fields: [userId], references: [id], onDelete: Restrict)
+}
+
+model Sale {
+  id              String                 @id @default(cuid())
+  customerId      String
+  userId          String
+  discount        Float                  @default(0)
+  total           Float
+  paymentMethod   PaymentMethod
+  status          SaleStatus             @default(PENDING)
+  notes           String?
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
+  cancelledAt     DateTime?
+  customer        Customer               @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  user            User                   @relation(fields: [userId], references: [id], onDelete: Restrict)
+  items           SaleItem[]
+  transaction     FinancialTransaction?
+}
+
+model SaleItem {
+  id         String   @id @default(cuid())
+  saleId      String
+  productId   String
+  quantity    Int
+  unitPrice   Float
+  total       Float
+  sale        Sale     @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  product     Product  @relation(fields: [productId], references: [id], onDelete: Restrict)
+}
+
+model FinancialTransaction {
+  id          String          @id @default(cuid())
+  saleId       String?         @unique
+  description  String
+  type         TransactionType
+  category     String
+  amount       Float
+  dueDate      DateTime
+  paymentDate  DateTime?
+  status       FinancialStatus @default(PENDING)
+  notes        String?
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  sale         Sale?           @relation(fields: [saleId], references: [id], onDelete: SetNull)
+}
+
+model ActivityLog {
+  id          String   @id @default(cuid())
+  userId      String?
+  action      String
+  entity      String
+  entityId    String?
+  description String
+  metadata    Json?
+  createdAt   DateTime @default(now())
+  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+}
+
+model CompanySettings {
+  id          String   @id @default(cuid())
+  companyName String
+  document    String
+  email       String
+  phone       String
+  address     String
+  city        String
+  state       String
+  zipCode     String
+  theme       String   @default("light")
+  accentColor String   @default("teal")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
